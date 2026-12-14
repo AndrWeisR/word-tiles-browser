@@ -4,8 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Word Tiles</title>
+  <script>
+    try {
+      if (localStorage.getItem('wordtiles_theme') === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+    } catch (e) {}
+  </script>
   <style>
     :root {
+      color-scheme: light;
       --bg: #f0f4f8;
       --surface: #ffffff;
       --panel: #e2e8f0;
@@ -17,6 +25,23 @@
       --muted: #64748b;
       --tile-bg: #ffffff;
       --tile-border: #cbd5e1;
+      --on-solid: #ffffff;
+      --submit-bg: var(--teal);
+      --submit-text: var(--on-solid);
+      --overlay-bg: rgba(26,32,44,0.55);
+      --highlight-bg: #fef3c7;
+      --highlight-border: rgba(217,119,6,0.35);
+      --accent-tint: rgba(229,62,62,0.06);
+      --accent-tint-strong: rgba(229,62,62,0.12);
+      --accent-glow: rgba(229,62,62,0.25);
+      --green-tint: rgba(56,161,105,0.10);
+      --green-tint-strong: rgba(56,161,105,0.12);
+      --green-glow: rgba(56,161,105,0.25);
+      --teal-tint: rgba(8,145,178,0.12);
+      --shadow-soft: 0 2px 12px rgba(0,0,0,0.08);
+      --shadow-tile: 0 2px 6px rgba(0,0,0,0.10);
+      --shadow-modal: 0 8px 32px rgba(0,0,0,0.25);
+      --toast-shadow: 0 4px 16px rgba(8,145,178,0.35);
       --radius: 10px;
       /* Overridden by applyLayout() on load for Android compatibility */
       --tile-size: 56px;
@@ -29,6 +54,38 @@
       --font-word: 32px;
       --font-pts: 12px;
       --word-height: 64px;
+    }
+
+    :root.dark {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --panel: #334155;
+      --accent: #f87171;
+      --gold: #fbbf24;
+      --teal: #22d3ee;
+      --green: #4ade80;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --tile-bg: #263348;
+      --tile-border: #475569;
+      --on-solid: #0f172a;
+      --submit-bg: #0e7490;
+      --submit-text: #f1f5f9;
+      --overlay-bg: rgba(2,6,23,0.75);
+      --highlight-bg: rgba(251,191,36,0.14);
+      --highlight-border: rgba(251,191,36,0.40);
+      --accent-tint: rgba(248,113,113,0.12);
+      --accent-tint-strong: rgba(248,113,113,0.18);
+      --accent-glow: rgba(248,113,113,0.28);
+      --green-tint: rgba(74,222,128,0.14);
+      --green-tint-strong: rgba(74,222,128,0.18);
+      --green-glow: rgba(74,222,128,0.28);
+      --teal-tint: rgba(34,211,238,0.14);
+      --shadow-soft: 0 2px 14px rgba(0,0,0,0.40);
+      --shadow-tile: 0 2px 6px rgba(0,0,0,0.35);
+      --shadow-modal: 0 8px 32px rgba(0,0,0,0.55);
+      --toast-shadow: 0 4px 16px rgba(0,0,0,0.45);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -45,18 +102,45 @@
       user-select: none;
     }
 
+    .header {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      margin-bottom: clamp(6px, 1.5vh, 12px);
+    }
     h1 {
+      grid-column: 2;
       font-family: 'Fraunces', serif;
       font-size: clamp(1.6rem, 4vh, 2rem);
       font-weight: 700;
       letter-spacing: -1px;
       color: var(--text);
-      margin-bottom: clamp(6px, 1.5vh, 12px);
     }
     h1 span { color: var(--accent); }
+    .theme-toggle {
+      grid-column: 1;
+      justify-self: start;
+      width: clamp(28px, 4vh, 34px);
+      height: clamp(28px, 4vh, 34px);
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--tile-border);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    :root.dark .theme-toggle { color: var(--gold); }
+    .theme-toggle:active { background: var(--panel); }
+    .theme-toggle svg { width: 58%; height: 58%; pointer-events: none; }
+    .theme-toggle .icon-sun, .theme-toggle .icon-moon { display: none; }
+    :root:not(.dark) .theme-toggle .icon-moon { display: block; }
+    :root.dark .theme-toggle .icon-sun { display: block; }
 
     /* Shared width = board width, so everything lines up */
-    .hud, .word-row, .actions {
+    .header, .hud, .word-row, .actions {
       width: calc(var(--tile-size) * 5 + var(--gap) * 4 + 20px);
     }
 
@@ -99,8 +183,8 @@
       transition: border-color 0.15s, background 0.15s;
       cursor: pointer;
     }
-    .word-wrap.building { border-color: var(--accent); background: rgba(229,62,62,0.06); }
-    .word-wrap.valid    { border-color: var(--green);  background: rgba(56,161,105,0.10); }
+    .word-wrap.building { border-color: var(--accent); background: var(--accent-tint); }
+    .word-wrap.valid    { border-color: var(--green);  background: var(--green-tint); }
 
     .word-text {
       font-size: var(--font-word);
@@ -120,7 +204,7 @@
       border-radius: 14px;
       padding: 8px;
       margin-bottom: 8px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      box-shadow: var(--shadow-soft);
     }
     .board {
       display: grid;
@@ -144,7 +228,7 @@
       cursor: pointer;
       position: absolute;
       top: 0; left: 0;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.10);
+      box-shadow: var(--shadow-tile);
       transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
     }
 
@@ -165,18 +249,18 @@
     /* Selected = red while the word is not (yet) valid ... */
     .tile.selected {
       border-color: var(--accent);
-      background: rgba(229,62,62,0.12);
+      background: var(--accent-tint-strong);
       color: var(--accent);
       font-weight: 700;
-      box-shadow: 0 0 12px rgba(229,62,62,0.25);
+      box-shadow: 0 0 12px var(--accent-glow);
       z-index: 2;
     }
     /* ... and green as soon as the whole selection spells a valid word. */
     .word-ready .tile.selected {
       border-color: var(--green);
-      background: rgba(56,161,105,0.12);
+      background: var(--green-tint-strong);
       color: var(--green);
-      box-shadow: 0 0 12px rgba(56,161,105,0.25);
+      box-shadow: 0 0 12px var(--green-glow);
     }
 
     .tile.fresh { animation: popIn 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -220,9 +304,9 @@
     .btn-confirm {
       grid-column: 2;
       grid-row: 1 / span 2;
-      color: var(--surface);
-      background: var(--teal);
-      border: 2px solid var(--teal);
+      color: var(--submit-text);
+      background: var(--submit-bg);
+      border: 2px solid var(--submit-bg);
       font-weight: 500;
       height: 100%;
     }
@@ -252,7 +336,7 @@
     .btn-back[aria-disabled="true"] { color: var(--muted); opacity: 0.45; cursor: default; }
     .btn-back[aria-disabled="true"]:active { background: var(--surface); }
     .btn-back.shuffle-mode { color: var(--teal); border-color: var(--teal); opacity: 1; cursor: pointer; }
-    .btn-back.shuffle-mode:active { background: rgba(8,145,178,0.12); }
+    .btn-back.shuffle-mode:active { background: var(--teal-tint); }
     .btn-back .icon-backspace, .btn-back .icon-shuffle { display: none; }
     .btn-back:not(.shuffle-mode) .icon-backspace { display: block; }
     .btn-back.shuffle-mode .icon-shuffle { display: block; }
@@ -260,7 +344,7 @@
     /* Game over overlay */
     .gameover-overlay {
       position: fixed; inset: 0;
-      background: rgba(26,32,44,0.55);
+      background: var(--overlay-bg);
       display: flex; align-items: center; justify-content: center;
       z-index: 30;
     }
@@ -268,13 +352,13 @@
     .gameover-card {
       width: calc(var(--tile-size) * 5 + var(--gap) * 4 + 20px);
       max-width: 94vw;
-      background: #fff;
+      background: var(--surface);
       border: 2px solid var(--accent);
       border-radius: 14px;
       padding: 22px 18px 18px;
       text-align: center;
       display: flex; flex-direction: column; align-items: center; gap: 14px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      box-shadow: var(--shadow-modal);
     }
     .gameover-title { font-family: 'Fraunces', serif; font-size: calc(var(--font-btn) * 1.5); font-weight: 700; color: var(--accent); }
     .gameover-label { font-size: var(--font-label); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
@@ -282,11 +366,11 @@
     .gameover-best  { font-size: var(--font-btn); color: var(--muted); }
     .gameover-newbest {
       font-size: var(--font-btn); font-weight: 700; color: var(--gold);
-      background: #fef3c7; border: 1px solid rgba(217,119,6,0.35);
+      background: var(--highlight-bg); border: 1px solid var(--highlight-border);
       border-radius: 8px; padding: 8px 12px;
     }
     .gameover-newbest.hidden { display: none; }
-    .btn-gameover { background: var(--accent); color: #fff; letter-spacing: 2px; width: 100%; margin-top: 4px; }
+    .btn-gameover { background: var(--accent); color: var(--on-solid); letter-spacing: 2px; width: 100%; margin-top: 4px; }
     .btn-showwords { background: var(--surface); color: var(--teal); border: 2px solid var(--teal); font-weight: 500; letter-spacing: 2px; width: 100%; margin-top: 4px; }
 
     /* "Your words" pop-up, opened from the game-over dialog. A flex column in three parts: a fixed
@@ -294,7 +378,7 @@
        fixed footer holding the Close button. */
     .words-overlay {
       position: fixed; inset: 0;
-      background: rgba(26,32,44,0.55);
+      background: var(--overlay-bg);
       display: flex; align-items: center; justify-content: center;
       z-index: 30;
     }
@@ -303,12 +387,12 @@
       width: calc(var(--tile-size) * 5 + var(--gap) * 4 + 20px);
       max-width: 94vw;
       max-height: 82vh;
-      background: #fff;
+      background: var(--surface);
       border: 2px solid var(--teal);
       border-radius: 14px;
       display: flex; flex-direction: column;
       overflow: hidden;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      box-shadow: var(--shadow-modal);
     }
     .words-header {
       flex: 0 0 auto;
@@ -320,7 +404,7 @@
     .words-title { font-family: 'Fraunces', serif; font-size: calc(var(--font-btn) * 1.5); font-weight: 700; color: var(--teal); }
     .words-best {
       width: 100%;
-      background: #fef3c7; border: 1px solid rgba(217,119,6,0.35);
+      background: var(--highlight-bg); border: 1px solid var(--highlight-border);
       border-radius: 8px; padding: 8px 12px;
     }
     .words-best-label { font-size: var(--font-label); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
@@ -336,13 +420,13 @@
     .words-row-pts { flex: 0 0 auto; font-size: var(--font-btn); color: var(--muted); }
     .words-empty { padding: 18px 0; text-align: center; font-size: var(--font-btn); color: var(--muted); }
     .words-footer { flex: 0 0 auto; padding: 12px 18px 18px; border-top: 1px solid var(--panel); }
-    .btn-words-close { background: var(--teal); color: #fff; letter-spacing: 2px; width: 100%; }
+    .btn-words-close { background: var(--teal); color: var(--on-solid); letter-spacing: 2px; width: 100%; }
 
     /* Level-up dialog: an in-page "alert" with one OK button. The backdrop swallows every tap,
        so nothing behind it can be played until the player presses OK. */
     .levelup-overlay {
       position: fixed; inset: 0;
-      background: rgba(26,32,44,0.55);
+      background: var(--overlay-bg);
       display: flex; align-items: center; justify-content: center;
       z-index: 30;
     }
@@ -350,17 +434,17 @@
     .levelup-card {
       width: calc(var(--tile-size) * 5 + var(--gap) * 4 + 20px);
       max-width: 94vw;
-      background: #fff;
+      background: var(--surface);
       border: 2px solid var(--teal);
       border-radius: 14px;
       padding: 22px 18px 18px;
       text-align: center;
       display: flex; flex-direction: column; align-items: center; gap: 14px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      box-shadow: var(--shadow-modal);
     }
     .levelup-title { font-family: 'Fraunces', serif; font-size: calc(var(--font-btn) * 1.5); font-weight: 700; color: var(--gold); }
     .levelup-msg { font-size: calc(var(--font-btn) * 1.2); line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
-    .btn-levelup { background: var(--teal); color: #fff; letter-spacing: 2px; width: 100%; margin-top: 4px; }
+    .btn-levelup { background: var(--teal); color: var(--on-solid); letter-spacing: 2px; width: 100%; margin-top: 4px; }
 
     .btn-hint {
       background: var(--surface);
@@ -374,7 +458,7 @@
        (Yes / No) side by side instead of one OK. */
     .hintconfirm-overlay {
       position: fixed; inset: 0;
-      background: rgba(26,32,44,0.55);
+      background: var(--overlay-bg);
       display: flex; align-items: center; justify-content: center;
       z-index: 30;
     }
@@ -382,20 +466,20 @@
     .hintconfirm-card {
       width: calc(var(--tile-size) * 5 + var(--gap) * 4 + 20px);
       max-width: 94vw;
-      background: #fff;
+      background: var(--surface);
       border: 2px solid var(--gold);
       border-radius: 14px;
       padding: 22px 18px 18px;
       text-align: center;
       display: flex; flex-direction: column; align-items: center; gap: 14px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      box-shadow: var(--shadow-modal);
     }
     .hintconfirm-title { font-family: 'Fraunces', serif; font-size: calc(var(--font-btn) * 1.5); font-weight: 700; color: var(--gold); }
     .hintconfirm-msg { font-size: calc(var(--font-btn) * 1.2); line-height: 1.4; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
     .hintconfirm-buttons { display: flex; gap: var(--gap); width: 100%; margin-top: 4px; }
     .btn { height: auto; font-size: calc(var(--font-btn) * 1.15); padding: var(--btn-pad); }
     .btn-hintconfirm-yes, .btn-hintconfirm-no { flex: 1; letter-spacing: 2px;}
-    .btn-hintconfirm-yes { background: var(--gold); color: #fff; }
+    .btn-hintconfirm-yes { background: var(--gold); color: var(--on-solid); }
     .btn-hintconfirm-no  { background: var(--surface); color: var(--muted); border: 1px solid var(--tile-border); }
 
     /* "No word left" info dialog: same shape as the level-up OK dialog. Shown instead of the
@@ -403,7 +487,7 @@
        spend points on a hint that would fail to reveal anything. */
     .nohint-overlay {
       position: fixed; inset: 0;
-      background: rgba(26,32,44,0.55);
+      background: var(--overlay-bg);
       display: flex; align-items: center; justify-content: center;
       z-index: 30;
     }
@@ -411,17 +495,17 @@
     .nohint-card {
       width: calc(var(--tile-size) * 5 + var(--gap) * 4 + 20px);
       max-width: 94vw;
-      background: #fff;
+      background: var(--surface);
       border: 2px solid var(--accent);
       border-radius: 14px;
       padding: 22px 18px 18px;
       text-align: center;
       display: flex; flex-direction: column; align-items: center; gap: 14px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      box-shadow: var(--shadow-modal);
     }
     .nohint-title { font-family: 'Fraunces', serif; font-size: calc(var(--font-btn) * 1.5); font-weight: 700; color: var(--accent); }
     .nohint-msg { font-size: calc(var(--font-btn) * 1.2); line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
-    .btn-nohint { background: var(--accent); color: #fff; letter-spacing: 2px; width: 100%; margin-top: 4px; }
+    .btn-nohint { background: var(--accent); color: var(--on-solid); letter-spacing: 2px; width: 100%; margin-top: 4px; }
 
     /* "Buy Letter" button in the HUD row: same box as the HUD stats, but tappable. */
     .hud-btn {
@@ -434,13 +518,13 @@
       white-space: nowrap;
       cursor: pointer;
     }
-    .hud-btn:active { background: rgba(8,145,178,0.12); }
+    .hud-btn:active { background: var(--teal-tint); }
 
     /* Buy-letter picker: 26 tiles, 6 per row, each showing its price where a board tile shows
        its letter value. Tile size is derived from the card width so it scales like the board. */
     .buyletter-overlay {
       position: fixed; inset: 0;
-      background: rgba(26,32,44,0.55);
+      background: var(--overlay-bg);
       display: flex; align-items: center; justify-content: center;
       z-index: 30;
     }
@@ -452,12 +536,12 @@
       max-height: 94vh;
       overflow-y: auto;
       overflow-x: hidden;
-      background: #fff;
+      background: var(--surface);
       border: 2px solid var(--teal);
       border-radius: 14px;
       padding: 18px 14px 14px;
       display: flex; flex-direction: column; align-items: center; gap: 12px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      box-shadow: var(--shadow-modal);
     }
     .buyletter-title { font-family: 'Fraunces', serif; font-size: calc(var(--font-btn) * 1.5); font-weight: 700; color: var(--teal); }
     .buyletter-grid {
@@ -478,9 +562,9 @@
       position: relative;
       display: flex; align-items: center; justify-content: center;
       cursor: pointer;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.10);
+      box-shadow: var(--shadow-tile);
     }
-    .buy-tile:active { background: rgba(8,145,178,0.12); border-color: var(--teal); }
+    .buy-tile:active { background: var(--teal-tint); border-color: var(--teal); }
     .buy-tile .ltr { line-height: 1; transform: translateY(-8%); }
     .buy-tile .pts {
       position: absolute; right: 6%; bottom: 4%;
@@ -488,7 +572,7 @@
       font-weight: 500; line-height: 1; color: var(--muted);
       pointer-events: none;
     }
-    .btn-buyletter-close { background: var(--teal); color: #fff; letter-spacing: 2px; width: 100%; }
+    .btn-buyletter-close { background: var(--teal); color: var(--on-solid); letter-spacing: 2px; width: 100%; }
 
     /* Swap mode (a letter has been bought, waiting for the player to pick the tile to replace):
        the prompt covers the Hint / Finish / Submit buttons, and everything except the tiles is
@@ -516,19 +600,39 @@
     .toast {
       position: fixed; bottom: 32px; left: 50%;
       transform: translateX(-50%) translateY(135px);
-      background: var(--teal); color: #ffffff;
+      background: var(--teal); color: var(--on-solid);
       border-radius: 12px; padding: var(--btn-pad);
       font-size: var(--font-btn); font-weight: 700; letter-spacing: 1px;
       transition: transform 0.25s ease;
       z-index: 50; white-space: nowrap;
-      box-shadow: 0 4px 16px rgba(8,145,178,0.35);
+      box-shadow: var(--toast-shadow);
     }
     .toast.show { transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
 
-<h1>Word<span>Tiles</span></h1>
+<div class="header">
+  <button class="theme-toggle" id="btn-theme" type="button" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
+    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+    </svg>
+    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"/>
+      <line x1="12" y1="2" x2="12" y2="4"/>
+      <line x1="12" y1="20" x2="12" y2="22"/>
+      <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/>
+      <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/>
+      <line x1="2" y1="12" x2="4" y2="12"/>
+      <line x1="20" y1="12" x2="22" y2="12"/>
+      <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/>
+      <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/>
+    </svg>
+  </button>
+  <h1>Word<span>Tiles</span></h1>
+</div>
 
 <div class="hud">
   <div class="hud-box"><div class="hud-label">Score</div><div class="hud-value gold" id="score">0</div></div>
@@ -597,7 +701,7 @@
      aria-labelledby="hintconfirm-title" aria-describedby="hintconfirm-msg">
   <div class="hintconfirm-card">
     <div class="hintconfirm-title">Use a hint?</div>
-    <div class="hintconfirm-msg" id="hintconfirm-msg">Spend 50 points for a hint?</div>
+    <div class="hintconfirm-msg" id="hintconfirm-msg">Spend 25 points for a hint?</div>
     <div class="hintconfirm-buttons">
       <button class="btn btn-hintconfirm-no" id="btn-hintconfirm-no" type="button">No</button>
       <button class="btn btn-hintconfirm-yes" id="btn-hintconfirm-yes" type="button">Yes</button>
@@ -1789,13 +1893,13 @@
   // Page-level game-flow constant (not part of the shared logic.js module): how many points a
   // NEW hint word costs. Declared here, outside the embedded-logic block above, so re-embedding
   // test/logic.js into this file can never silently remove it again.
-  const HINT_COST = 50;
+  const HINT_COST = 25;
 
   // Pressing Hint always asks first via the confirm dialog, whether or not a hint is already
   // active:
-  //   - No existing hint: Yes finds a word and charges 50 points; No does nothing (as before).
+  //   - No existing hint: Yes finds a word and charges 25 points; No does nothing (as before).
   //   - A hint IS already active: the prompt first names it ("The hint was ..."). Yes finds a
-  //     DIFFERENT word (never one already shown this go) and charges another 50 points; No
+  //     DIFFERENT word (never one already shown this go) and charges another 25 points; No
   //     clears the active hint from the board and the button, without charging. Naming the old
   //     hint in that prompt adds it to shownHints, so it can't be submitted this go -- but a hint
   //     that was only ever partly revealed (never named) can be submitted as normal.
@@ -1832,7 +1936,7 @@
 
     const minLen = minSubmitFor(levelFor(state.words));
     // Never offer a word the player has already been shown this go: it can't be submitted
-    // anyway (see onSubmit), so paying 50 points to see it again would buy nothing. This still
+    // anyway (see onSubmit), so paying 25 points to see it again would buy nothing. This still
     // guarantees a new hint differs from the one on display, and keeps guaranteeing it after a
     // "No" has cleared the active hint. The active hint is added explicitly in case it came from
     // a save made before shownHints existed.
@@ -1954,6 +2058,28 @@
       fn(e);
     });
   }
+
+  // ═══ Theme toggle ═══
+  const KEY_THEME = 'wordtiles_theme';
+
+  function applyTheme(dark) {
+    document.documentElement.classList.toggle('dark', dark);
+    const btn = document.getElementById('btn-theme');
+    if (btn) {
+      btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+      btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+      btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    }
+  }
+
+  function toggleTheme() {
+    const dark = !document.documentElement.classList.contains('dark');
+    applyTheme(dark);
+    try { localStorage.setItem(KEY_THEME, dark ? 'dark' : 'light'); } catch (e) {}
+  }
+
+  applyTheme(document.documentElement.classList.contains('dark'));
+  fastTap(document.getElementById('btn-theme'), toggleTheme);
 
   setupBackspace(document.getElementById('btn-back'));
   const wordWrapEl = document.getElementById('word-wrap');
