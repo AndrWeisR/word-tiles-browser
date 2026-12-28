@@ -1750,12 +1750,12 @@
       prices[String.fromCharCode(65 + L)] = { total: total, avg: avg, price: 0 };
     }
     // Scale so the best letter costs MAX_LETTER_PRICE and every other letter is proportional to it
-    // (by average words made), rounded to whole points. If no letter makes any word, all are free.
+    // (by average words made), rounded to whole points. If no letter makes any word, all cost 5.
     let maxAvg = 0;
     for (const letter in prices) if (prices[letter].avg > maxAvg) maxAvg = prices[letter].avg;
     for (const letter in prices) {
       const e = prices[letter];
-      e.price = maxAvg > 0 ? Math.round(e.avg / maxAvg * MAX_LETTER_PRICE) : 0;
+      e.price = maxAvg > 0 ? Math.round(e.avg / maxAvg * MAX_LETTER_PRICE) : 5;
       lines.push(letter + ': ' + e.price + ' pts  (avg ' + e.avg.toFixed(1) + ' words, total ' + e.total + ')');
     }
     letterPrices = prices;
